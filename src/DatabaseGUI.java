@@ -9,25 +9,24 @@ import java.util.List;
 import java.util.Vector;
 
 public class DatabaseGUI extends JFrame {
-    private JTextArea textArea;
     private JTextField inputId, inputName, inputDate, inputStatus;
     private DefaultTableModel tableModel;
     private JTable table;
-    JFrame frame;
+    private String currentRole;
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             try {
                 Class.forName("org.postgresql.Driver");
+                new DatabaseGUI().setVisible(true);
             } catch (ClassNotFoundException e) {
-                e.printStackTrace();
+                JOptionPane.showMessageDialog(null, "PostgreSQL driver not found: " + e.getMessage());
             }
-            new DatabaseGUI().setVisible(true);
         });
     }
 
     public DatabaseGUI() {
-        frame = new JFrame("Database GUI");
+        setTitle("Database GUI");
         setBounds(100, 100, 1200, 700);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -35,63 +34,93 @@ public class DatabaseGUI extends JFrame {
     }
 
     private void initializeGUI(String role) {
-        JPanel panel = new JPanel();
-        panel.setLayout(new GridLayout(2, 4, 10, 10)); // 2 ряда по 4 кнопки в каждом
-        getContentPane().add(BorderLayout.NORTH, panel);
+        this.currentRole = role;
+        getContentPane().removeAll();
 
+        // Основная панель
+        JPanel mainPanel = new JPanel(new BorderLayout());
+        getContentPane().add(mainPanel);
+
+        // Панель с кнопками
+        JPanel buttonPanel = new JPanel();
+        buttonPanel.setLayout(new GridLayout(2, 4, 10, 10));
+        mainPanel.add(buttonPanel, BorderLayout.NORTH);
+
+        // Таблица
         String[] columnNames = {"ID", "Название", "Дата", "Статус"};
         tableModel = new DefaultTableModel(columnNames, 0);
-        tableModel.setColumnIdentifiers(columnNames);
         table = new JTable(tableModel);
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setPreferredSize(new Dimension(700, 300));
-        add(scrollPane, BorderLayout.EAST);
+        mainPanel.add(scrollPane, BorderLayout.CENTER);
 
-        loadDataFromDatabase();
+        // Панель для ввода данных
+        JPanel inputPanel = new JPanel();
+        inputPanel.setLayout(new GridLayout(5, 2, 5, 5));
+        mainPanel.add(inputPanel, BorderLayout.SOUTH);
 
-        // Кнопки для взаимодействия
+        // Поля ввода
+        inputPanel.add(new JLabel("ID:"));
+        inputId = new JTextField();
+        inputPanel.add(inputId);
 
+        inputPanel.add(new JLabel("Название:"));
+        inputName = new JTextField();
+        inputPanel.add(inputName);
+
+        inputPanel.add(new JLabel("Дата (dd.MM.yyyy):"));
+        inputDate = new JTextField();
+        inputPanel.add(inputDate);
+
+        inputPanel.add(new JLabel("Статус (true/false):"));
+        inputStatus = new JTextField();
+        inputPanel.add(inputStatus);
+
+        // Кнопки для администратора
         if ("admin".equals(role)) {
-
-            addButton(panel, "Создать БД", e -> {
+            addButton(buttonPanel, "Создать БД", e -> {
                 try {
                     DatabaseManager.createDatabase();
+                    JOptionPane.showMessageDialog(this, "База данных создана успешно");
                 } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Ошибка: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                 }
-
             });
 
-            addButton(panel, "Создать таблицу", e -> {
+            addButton(buttonPanel, "Создать таблицу", e -> {
                 try {
                     DatabaseManager.createTable();
                     loadDataFromDatabase();
+                    JOptionPane.showMessageDialog(this, "Таблица создана успешно");
                 } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Ошибка: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                 }
             });
 
-            addButton(panel, "Удалить БД", e -> {
+            addButton(buttonPanel, "Удалить БД", e -> {
                 try {
                     DatabaseManager.deleteDatabase();
+                    tableModel.setRowCount(0); // Очищаем таблицу
+                    JOptionPane.showMessageDialog(this, "База данных удалена успешно");
                 } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Ошибка: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                 }
             });
 
-            addButton(panel, "Очистить БД", e -> {
+            addButton(buttonPanel, "Очистить таблицу", e -> {
                 try {
                     DatabaseManager.clearTable();
                     loadDataFromDatabase();
+                    JOptionPane.showMessageDialog(this, "Таблица очищена успешно");
                 } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Ошибка: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                 }
             });
 
-            addButton(panel, "Удалить по имени", e -> {
+            addButton(buttonPanel, "Удалить по имени", e -> {
                 String userInput = JOptionPane.showInputDialog(
-                        frame,
-                        "Введите значение:",
+                        this,
+                        "Введите название для удаления:",
                         "Удаление по имени",
                         JOptionPane.QUESTION_MESSAGE
                 );
@@ -100,205 +129,129 @@ public class DatabaseGUI extends JFrame {
                     try {
                         DatabaseManager.deleteByName(userInput);
                         loadDataFromDatabase();
+                        JOptionPane.showMessageDialog(this, "Данные удалены успешно");
                     } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(this, ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(this, "Ошибка: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
                     }
-
-                } else {
-                    JOptionPane.showMessageDialog(
-                            frame,
-                            "Вы ничего не ввели!",
-                            "Ошибка",
-                            JOptionPane.WARNING_MESSAGE
-                    );
                 }
             });
 
-            // Панель для ввода данных новой записи
-            JPanel inputPanel = new JPanel();
-            inputPanel.setLayout(new GridLayout(5, 2, 5, 5)); // Сетка для ввода данных
-            getContentPane().add(inputPanel, BorderLayout.CENTER);
-
-            inputPanel.add(new JLabel("ID:"));
-            inputId = new JTextField();
-            inputId.setPreferredSize(new Dimension(150, 25)); // Устанавливаем размер поля ввода
-            inputPanel.add(inputId);
-
-            inputPanel.add(new JLabel("Название:"));
-            inputName = new JTextField();
-            inputName.setPreferredSize(new Dimension(150, 25)); // Устанавливаем размер поля ввода
-            inputPanel.add(inputName);
-
-            inputPanel.add(new JLabel("Дата (dd.MM.yyyy):"));
-            inputDate = new JTextField();
-            inputDate.setPreferredSize(new Dimension(150, 25)); // Устанавливаем размер поля ввода
-            inputPanel.add(inputDate);
-
-            inputPanel.add(new JLabel("Статус (true/false):"));
-            inputStatus = new JTextField();
-            inputStatus.setPreferredSize(new Dimension(150, 25)); // Устанавливаем размер поля ввода
-            inputPanel.add(inputStatus);
-
-            // Кнопка для добавления новой записи
+            // Кнопка добавления записи
             JButton btnAddRecord = new JButton("Добавить запись");
-            btnAddRecord.addActionListener(e -> {
-                try {
-                    String idText = inputId.getText();
-                    String name = inputName.getText();
-                    String dateText = inputDate.getText();
-                    String statusText = inputStatus.getText();
-
-                    // Проверка ID
-                    if (idText.isEmpty()) {
-                        JOptionPane.showMessageDialog(this, "Поле ID не может быть пустым!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    int id;
-                    try {
-                        id = Integer.parseInt(idText); // Попытка преобразовать ID в целое число
-                    } catch (NumberFormatException ex) {
-                        JOptionPane.showMessageDialog(this, "ID должен быть числом!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    // Проверка имени
-                    if (name.isEmpty()) {
-                        JOptionPane.showMessageDialog(this, "Поле 'Имя' не может быть пустым!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    // Проверка даты
-                    LocalDate date;
-                    try {
-                        date = LocalDate.parse(dateText, DateTimeFormatter.ofPattern("dd.MM.yyyy"));
-                    } catch (Exception ex) {
-                        JOptionPane.showMessageDialog(this, "Неверный формат даты! Используйте формат dd.MM.yyyy", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    // Проверка статуса
-                    boolean status;
-                    if (statusText.equalsIgnoreCase("true")) {
-                        status = true;
-                    } else if (statusText.equalsIgnoreCase("false")) {
-                        status = false;
-                    } else {
-                        JOptionPane.showMessageDialog(this, "Поле 'Статус' должно быть 'true' или 'false'!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-
-                    DatabaseManager.addNewData(id, name, date, status);
-                    loadDataFromDatabase();
-
-                    // Очищаем текстовые поля после добавления
-                    inputId.setText("");
-                    inputName.setText("");
-                    inputDate.setText("");
-                    inputStatus.setText("");
-
-
-
-
-                } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(this, "Ошибка при добавлении записи: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
-                }
-            });
-
+            btnAddRecord.addActionListener(e -> addRecord());
             inputPanel.add(btnAddRecord);
 
+            // Кнопка редактирования записи
             JButton btnUpdate = new JButton("Редактировать запись");
-            btnUpdate.addActionListener(e -> {
-                try {
-                    String idText = inputId.getText();
-                    String name = inputName.getText();
-                    String dateText = inputDate.getText();
-                    String statusText = inputStatus.getText();
-
-                    // Проверка ID
-                    if (idText.isEmpty()) {
-                        JOptionPane.showMessageDialog(this, "Поле ID не может быть пустым!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    int new_id;
-                    try {
-                        new_id = Integer.parseInt(idText); // Попытка преобразовать ID в целое число
-                    } catch (NumberFormatException ex) {
-                        JOptionPane.showMessageDialog(this, "ID должен быть числом!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    // Проверка имени
-                    if (name.isEmpty()) {
-                        JOptionPane.showMessageDialog(this, "Поле 'Имя' не может быть пустым!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    // Проверка даты
-                    LocalDate date;
-                    try {
-                        date = LocalDate.parse(dateText, DateTimeFormatter.ofPattern("dd.MM.yyyy"));
-                    } catch (Exception ex) {
-                        JOptionPane.showMessageDialog(this, "Неверный формат даты! Используйте формат dd.MM.yyyy", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    // Проверка статуса
-                    boolean status;
-                    if (statusText.equalsIgnoreCase("true")) {
-                        status = true;
-                    } else if (statusText.equalsIgnoreCase("false")) {
-                        status = false;
-                    } else {
-                        JOptionPane.showMessageDialog(this, "Поле 'Статус' должно быть 'true' или 'false'!", "Ошибка", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-
-                    DatabaseManager.updateData(new_id, name, date, status); // Вызов метода редактирования данных
-                    loadDataFromDatabase();
-
-                    // Очищаем текстовые поля после добавления
-                    inputId.setText("");
-                    inputName.setText("");
-                    inputDate.setText("");
-                    inputStatus.setText("");
-
-
-                } catch (Exception ex) {
-                    textArea.append("Ошибка при редактировании записи: " + ex.getMessage() + "\n");
-                }
-            });
+            btnUpdate.addActionListener(e -> updateRecord());
             inputPanel.add(btnUpdate);
         }
 
-        addButton(panel, "Поиск по имени", e -> {
+        // Кнопка поиска
+        addButton(buttonPanel, "Поиск по имени", e -> {
             String userInput = JOptionPane.showInputDialog(
-                    frame,
-                    "Введите значение:",
+                    this,
+                    "Введите название для поиска:",
                     "Поиск по имени",
                     JOptionPane.QUESTION_MESSAGE
             );
 
             if (userInput != null && !userInput.trim().isEmpty()) {
-                List<Object[]> res = DatabaseManager.searchByName(userInput);
-                updateTable(res);
-
-            } else {
-                JOptionPane.showMessageDialog(
-                        frame,
-                        "Вы ничего не ввели!",
-                        "Ошибка",
-                        JOptionPane.WARNING_MESSAGE
-                );
+                List<Object[]> results = DatabaseManager.searchByName(userInput);
+                if (results.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, "Записей не найдено");
+                } else {
+                    updateTable(results);
+                }
             }
         });
+
+        // Кнопка обновления данных
+        addButton(buttonPanel, "Обновить данные", e -> loadDataFromDatabase());
+
+        if (checkDatabaseExists()) {
+            loadDataFromDatabase();
+        }
+
+        revalidate();
+        repaint();
         pack();
     }
 
+    private void addRecord() {
+        try {
+            if (!validateInput()) return;
+            int id = Integer.parseInt(inputId.getText());
+            String name = inputName.getText();
+            LocalDate date = LocalDate.parse(inputDate.getText(), DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+            boolean status = Boolean.parseBoolean(inputStatus.getText());
+            DatabaseManager.addNewData(id, name, date, status);
+            loadDataFromDatabase();
+            clearInputFields();
+            JOptionPane.showMessageDialog(this, "Запись добавлена успешно");
 
-    // Метод для добавления кнопки в панель
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Ошибка: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void updateRecord() {
+        try {
+            if (!validateInput()) return;
+            int id = Integer.parseInt(inputId.getText());
+            String name = inputName.getText();
+            LocalDate date = LocalDate.parse(inputDate.getText(), DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+            boolean status = Boolean.parseBoolean(inputStatus.getText());
+            DatabaseManager.updateData(id, name, date, status);
+            loadDataFromDatabase();
+            clearInputFields();
+            JOptionPane.showMessageDialog(this, "Запись обновлена успешно");
+
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Ошибка: " + ex.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private boolean validateInput() {
+        if (inputId.getText().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Поле ID не может быть пустым!", "Ошибка", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        try {
+            Integer.parseInt(inputId.getText());
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "ID должен быть числом!", "Ошибка", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+
+        if (inputName.getText().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Поле 'Название' не может быть пустым!", "Ошибка", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+
+        try {
+            LocalDate.parse(inputDate.getText(), DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Неверный формат даты! Используйте dd.MM.yyyy", "Ошибка", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+
+        String statusText = inputStatus.getText();
+        if (!statusText.equalsIgnoreCase("true") && !statusText.equalsIgnoreCase("false")) {
+            JOptionPane.showMessageDialog(this, "Статус должен быть 'true' или 'false'!", "Ошибка", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void clearInputFields() {
+        inputId.setText("");
+        inputName.setText("");
+        inputDate.setText("");
+        inputStatus.setText("");
+    }
+
     private void addButton(JPanel panel, String text, ActionListener actionListener) {
         JButton button = new JButton(text);
         button.addActionListener(actionListener);
@@ -306,42 +259,44 @@ public class DatabaseGUI extends JFrame {
     }
 
     private void loadDataFromDatabase() {
-        // Очищаем таблицу перед загрузкой новых данных
         tableModel.setRowCount(0);
 
+        if (!checkDatabaseExists()) {
+            return;
+        }
 
-        // Подключение к базе данных и выполнение запроса
-        String url = "jdbc:postgresql://localhost:5432/mydatabase";
-        String user = "postgres";
-        String password = "3103";
+        try (Connection connection = DriverManager.getConnection(
+                "jdbc:postgresql://localhost:5432/mydatabase",
+                "postgres",
+                "password")) {
 
-        try (Connection connection = DriverManager.getConnection(url, user, password)) {
-            // Выполняем SQL-запрос
-            String query = "SELECT * FROM tasks"; // Замените на ваш запрос
-            Statement statement = connection.createStatement();
-            ResultSet resultSet = statement.executeQuery(query);
-
-            while (resultSet.next()) {
-                Vector<Object> row = new Vector<>();
-                row.add(resultSet.getInt("id")); // ID
-                row.add(resultSet.getString("name_app")); // Название
-                row.add(resultSet.getDate("date")); // Дата
-                row.add(resultSet.getBoolean("status")); // Статус
-                tableModel.addRow(row);
+            DatabaseMetaData meta = connection.getMetaData();
+            ResultSet tables = meta.getTables(null, null, "tasks", new String[]{"TABLE"});
+            if (!tables.next()) {
+                return;
             }
 
-            // Закрываем ресурсы
-            resultSet.close();
-            statement.close();
+            String query = "SELECT * FROM tasks ORDER BY id";
+            try (Statement statement = connection.createStatement();
+                 ResultSet resultSet = statement.executeQuery(query)) {
+
+                while (resultSet.next()) {
+                    Vector<Object> row = new Vector<>();
+                    row.add(resultSet.getInt("id"));
+                    row.add(resultSet.getString("name_app"));
+                    row.add(resultSet.getDate("date"));
+                    row.add(resultSet.getBoolean("status"));
+                    tableModel.addRow(row);
+                }
+            }
+
         } catch (SQLException e) {
-            e.printStackTrace();
-            JOptionPane.showMessageDialog(this, "Ошибка при загрузке данных: " + e.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+            System.err.println("Ошибка при загрузке данных: " + e.getMessage());
         }
     }
 
     private void updateTable(List<Object[]> data) {
         tableModel.setRowCount(0);
-
         for (Object[] row : data) {
             tableModel.addRow(row);
         }
@@ -350,11 +305,19 @@ public class DatabaseGUI extends JFrame {
     private void showLoginDialog() {
         JTextField usernameField = new JTextField();
         JPasswordField passwordField = new JPasswordField();
+
         Object[] message = {
                 "Логин:", usernameField,
                 "Пароль:", passwordField
         };
-        int option = JOptionPane.showConfirmDialog(this, message, "Аутентификация", JOptionPane.OK_CANCEL_OPTION);
+
+        int option = JOptionPane.showConfirmDialog(
+                this,
+                message,
+                "Аутентификация",
+                JOptionPane.OK_CANCEL_OPTION
+        );
+
         if (option == JOptionPane.OK_OPTION) {
             String username = usernameField.getText();
             String password = new String(passwordField.getPassword());
@@ -368,8 +331,18 @@ public class DatabaseGUI extends JFrame {
                 showLoginDialog(); // Повторная попытка
             }
         } else {
-            System.exit(0); // Выход, если пользователь нажал "Отмена"
+            System.exit(0);
         }
+    }
 
+    private boolean checkDatabaseExists() {
+        try (Connection connection = DriverManager.getConnection(
+                "jdbc:postgresql://localhost:5432/mydatabase",
+                "postgres",
+                "password")) {
+            return true;
+        } catch (SQLException e) {
+            return false;
+        }
     }
 }

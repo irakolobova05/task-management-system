@@ -10,7 +10,7 @@ public class Authentication {
         } else if (username.equals(GUEST_USER) && password.equals(GUEST_PASSWORD)) {
             return "guest";
         } else {
-            return null; // Неверные учетные данные
+            return null;
         }
     }
 }
